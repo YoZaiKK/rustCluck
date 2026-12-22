@@ -30,6 +30,34 @@ describe("ClockComponent", () => {
     expect(screen.getByRole("timer")).toHaveTextContent("13:05:09");
   });
 
+  it("syncs the first update to the second boundary and resyncs on focus", () => {
+    vi.setSystemTime(new Date(2026, 9, 22, 13, 5, 9, 850));
+    render(<ClockComponent />);
+    act(() => { vi.advanceTimersByTime(149); });
+    expect(screen.getByRole("timer")).toHaveTextContent("13:05:09");
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(screen.getByRole("timer")).toHaveTextContent("13:05:10");
+    vi.setSystemTime(new Date(2026, 9, 22, 14, 10, 2));
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    expect(screen.getByRole("timer")).toHaveTextContent("14:10:02");
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it("stops scheduling while hidden and reads the clock on return", () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    try {
+      render(<ClockComponent />);
+      expect(vi.getTimerCount()).toBe(0);
+      advanceSecond();
+      hidden.mockReturnValue(false);
+      act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+      expect(screen.getByRole("timer")).toHaveTextContent("13:05:10");
+      expect(vi.getTimerCount()).toBe(1);
+    } finally {
+      hidden.mockRestore();
+    }
+  });
+
   it("expone la hora accesible sin anunciar cada segundo", () => {
     render(<ClockComponent />);
     expect(screen.getByRole("region", { name: "Reloj" })).toBeInTheDocument();

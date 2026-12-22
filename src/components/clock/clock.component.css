@@ -3,37 +3,13 @@
 	--dot-hours-h: 40px;
 	--dot-minutes-h: 16px;
 	--dot-seconds-size: 6px;
-	--clock-muted: rgb(0 0 0 / 50%);
-	--clock-line: rgb(0 0 0 / 25%);
+	--clock-muted: rgb(255 255 255 / 60%);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	gap: 1.5rem;
 	padding: 1rem;
 	font-family: "Montserrat Alternates", sans-serif;
-}
-
-.clock-widget__controls {
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-	padding: 0.25rem 0.75rem;
-	border: 1px solid var(--clock-line);
-	border-radius: 5px;
-	font-size: 0.875rem;
-	cursor: pointer;
-}
-
-.clock-widget__controls input {
-	margin: 0;
-	padding: 0;
-	box-shadow: none;
-	accent-color: rgb(39, 168, 0);
-}
-
-.clock-widget__controls input:focus-visible {
-	outline: 2px solid currentColor;
-	outline-offset: 3px;
 }
 
 .clock-widget__face {
@@ -99,11 +75,4 @@
 	font-style: normal;
 	font-variant-numeric: tabular-nums;
 	line-height: 1;
-}
-
-@media (prefers-color-scheme: dark) {
-	.clock-widget {
-		--clock-muted: rgb(255 255 255 / 60%);
-		--clock-line: rgba(255, 253, 253, 0.25);
-	}
 }

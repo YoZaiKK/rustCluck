@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useClock } from "../../useClock";
 import "./clock.component.css";
 
 const rings = [
@@ -8,12 +8,7 @@ const rings = [
 ] as const;
 
 export const ClockComponent = () => {
-	const [now, setNow] = useState(() => new Date());
-
-	useEffect(() => {
-		const timer = window.setInterval(() => setNow(new Date()), 1000);
-		return () => window.clearInterval(timer);
-	}, []);
+	const now = useClock();
 
 	const current = {
 		hours: now.getHours(),

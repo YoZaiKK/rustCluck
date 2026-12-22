@@ -1,0 +1,221 @@
+body {
+  font: 14px/1.45 system-ui, sans-serif;
+  color: #f3f8f5;
+  color-scheme: dark;
+  --green: #72e5ad;
+}
+.locked .clock-container {
+  cursor: default;
+}
+.clock-stage.expanded .clock-container,
+.clock-stage.expanded .close-button {
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
+}
+.clock-stage nav {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--clock-size) / 2);
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  gap: 3px;
+  background: #121916;
+  border-radius: 24px;
+  padding: 4px;
+  opacity: 0;
+  pointer-events: none;
+}
+.clock-stage:has(.clock-container) nav {
+  /* Leave the six o'clock marker visible even at the minimum window height. */
+  bottom: -12px;
+}
+.clock-stage:is(.expanded, :hover, :focus-within) nav {
+  opacity: 1;
+  pointer-events: auto;
+}
+button:not(.btn),
+input,
+select {
+  font: inherit;
+  background: #26332e;
+  color: inherit;
+  padding: 7px 12px;
+  border: 1px solid #ffffff24;
+  border-radius: 10px;
+  box-sizing: border-box;
+  min-width: 0;
+  accent-color: var(--green);
+}
+button:not(.btn) {
+  font-weight: 600;
+  cursor: pointer;
+}
+nav button:not(.btn) {
+  border-radius: 24px;
+  border: 0;
+}
+button:not(.btn):hover {
+  background: #395146;
+}
+button:not(.btn):disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+button:is(.accent, [aria-pressed="true"]):not(.btn) {
+  color: #0b2b1c;
+  background: var(--green);
+}
+.container :focus-visible {
+  outline: 3px solid #ffd36e;
+  outline-offset: 2px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.panel,
+.alerts {
+  background: #131c19;
+  border: 1px solid #ffffff26;
+  border-radius: 24px;
+  padding: 20px;
+  box-sizing: border-box;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: #61776c transparent;
+}
+.panel {
+  width: var(--clock-size);
+  height: min(65vh, 440px);
+  min-height: 340px;
+  margin-bottom: 54px;
+}
+.panel :is(h2, h3, p),
+.alerts article {
+  margin: 0;
+}
+.panel :is(h2, h3),
+.panel article b {
+  font-family: "Montserrat Alternates", sans-serif;
+  color: var(--green);
+}
+.panel :is(h2, b) {
+  font-size: 22px;
+}
+.panel p {
+  color: #c4d6cd;
+  margin: 10px 0;
+}
+.panel article,
+.alerts article {
+  border-top: 1px solid #ffffff26;
+  padding: 12px 0;
+  margin-top: 12px;
+}
+.panel form {
+  display: grid;
+  gap: 14px;
+}
+.panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+.panel label:has([type="checkbox"]) {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  cursor: pointer;
+}
+.panel input[type="checkbox"] {
+  height: 17px;
+  width: 17px;
+}
+.panel .row:has(input) {
+  align-items: end;
+}
+.panel .days button {
+  padding: 7px;
+  flex: 1;
+}
+.pomodoro {
+  --tone: var(--green);
+  width: 326px;
+  height: 326px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  position: relative;
+}
+.pomodoro.short {
+  --tone: #76c5ff;
+}
+.pomodoro.long {
+  --tone: #c7a1ff;
+}
+.pomodoro.paused {
+  --tone: #ffcc76;
+}
+.pomodoro svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+.pomodoro circle {
+  fill: none;
+  stroke: #34433b;
+  stroke-width: 2.4;
+}
+.pomodoro circle + circle {
+  stroke: var(--tone);
+  stroke-linecap: round;
+}
+.pomodoro strong {
+  color: var(--tone);
+  letter-spacing: 1px;
+}
+.pomodoro span {
+  font: 700 44px/1 "Montserrat Alternates", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.pomodoro small {
+  color: #c4d6cd;
+}
+.alerts {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  max-height: 80vh;
+  width: 360px;
+  box-shadow: 0 0 30px #0009;
+}
+.alerts article:first-child {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.alerts strong {
+  display: block;
+  font-size: 20px;
+  margin-bottom: 14px;
+}
+@media (forced-colors: active) {
+  .pomodoro circle + circle {
+    stroke: Highlight;
+  }
+  button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}

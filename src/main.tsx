@@ -1,4 +1,5 @@
 import React from "react";
+import "@fontsource/montserrat-alternates/latin-700.css";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 

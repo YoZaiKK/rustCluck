@@ -1,7 +1,7 @@
 {
 	"$schema": "https://schema.tauri.app/config/2",
 	"productName": "rustclock",
-	"version": "0.1.0",
+	"version": "0.5.0",
 	"identifier": "com.guillermo.rustclock",
 	"build": {
 		"beforeDevCommand": "pnpm dev",
@@ -20,13 +20,16 @@
 				"title": "rustclock",
 				"width": 800,
 				"height": 600,
+				"minWidth": 580,
+				"minHeight": 460,
+				"visible": false,
 				"transparent": true,
 				"decorations": false,
 				"shadow": false
 			}
 		],
 		"security": {
-			"csp": null
+			"csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'"
 		}
 	},
 	"bundle": {

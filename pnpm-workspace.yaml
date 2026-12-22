@@ -1,0 +1,4 @@
+# Desktop tests use a matching, externally installed Edge WebDriver.
+allowBuilds:
+  edgedriver: false
+  geckodriver: false
