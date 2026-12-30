@@ -1,5 +1,7 @@
 body {
-  font: 14px/1.45 system-ui, sans-serif;
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
   color: #f3f8f5;
   color-scheme: dark;
   --green: #72e5ad;
@@ -16,8 +18,10 @@ body {
 .clock-stage nav {
   position: absolute;
   bottom: 0;
-  left: calc(var(--clock-size) / 2);
-  transform: translateX(-50%);
+  left: 0;
+  right: calc(var(--close-size) + var(--clock-gap));
+  width: fit-content;
+  margin-inline: auto;
   z-index: 2;
   display: flex;
   gap: 3px;
@@ -29,7 +33,7 @@ body {
 }
 .clock-stage:has(.clock-container) nav {
   /* Leave the six o'clock marker visible even at the minimum window height. */
-  bottom: -12px;
+  bottom: -20px;
 }
 .clock-stage:is(.expanded, :hover, :focus-within) nav {
   opacity: 1;
@@ -90,9 +94,12 @@ button:is(.accent, [aria-pressed="true"]):not(.btn) {
   scrollbar-color: #61776c transparent;
 }
 .panel {
-  width: var(--clock-size);
-  height: min(65vh, 440px);
-  min-height: 340px;
+  --inset: 20px;
+  width: var(--panel-width);
+  height: min(720px, calc(100vh - 94px));
+  padding: var(--inset);
+  scroll-padding-block: var(--inset);
+  overscroll-behavior: contain;
   margin-bottom: 54px;
 }
 .panel :is(h2, h3, p),
@@ -119,6 +126,7 @@ button:is(.accent, [aria-pressed="true"]):not(.btn) {
 }
 .panel form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .panel label {
@@ -131,7 +139,7 @@ button:is(.accent, [aria-pressed="true"]):not(.btn) {
 .panel label:has([type="checkbox"]) {
   flex: none;
   flex-direction: row;
-  align-items: center;
+  align-items: flex-start;
   cursor: pointer;
 }
 .panel input[type="checkbox"] {
@@ -142,18 +150,18 @@ button:is(.accent, [aria-pressed="true"]):not(.btn) {
   align-items: end;
 }
 .panel .days button {
-  padding: 7px;
+  padding: 7px 3px;
   flex: 1;
 }
 .pomodoro {
   --tone: var(--green);
-  width: 326px;
-  height: 326px;
+  width: min(326px, 99cqi);
+  aspect-ratio: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   position: relative;
 }
 .pomodoro.short {
@@ -182,14 +190,29 @@ button:is(.accent, [aria-pressed="true"]):not(.btn) {
 }
 .pomodoro strong {
   color: var(--tone);
-  letter-spacing: 1px;
+  letter-spacing: 0.5px;
 }
-.pomodoro span {
-  font: 700 44px/1 "Montserrat Alternates", sans-serif;
+.pomodoro > [role="timer"] {
+  font:
+    700 44px/1 "Montserrat Alternates",
+    sans-serif;
   font-variant-numeric: tabular-nums;
 }
 .pomodoro small {
   color: #c4d6cd;
+  font-size: 12px;
+}
+.pomodoro-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(196px, 62cqi);
+  gap: 6px;
+}
+.pomodoro-actions button:not(.btn) {
+  min-height: 34px;
+  padding: 4px;
+  white-space: nowrap;
+  font-size: 14px;
 }
 .alerts {
   position: fixed;
@@ -198,7 +221,7 @@ button:is(.accent, [aria-pressed="true"]):not(.btn) {
   transform: translate(-50%, -50%);
   z-index: 4;
   max-height: 80vh;
-  width: 360px;
+  width: min(360px, calc(100vw - 24px));
   box-shadow: 0 0 30px #0009;
 }
 .alerts article:first-child {
@@ -217,5 +240,252 @@ button:is(.accent, [aria-pressed="true"]):not(.btn) {
   }
   button[aria-pressed="true"] {
     outline: 2px solid Highlight;
+  }
+}
+.clock-stage nav button:not(.btn) {
+  padding-inline: 10px;
+}
+.clock-container.face {
+  scale: var(--scale, 1);
+  background: transparent;
+}
+.clock-stage:not(:hover, :focus-within) .face {
+  transform: translateX(calc((var(--close-size) + var(--clock-gap)) / 2 / var(--scale, 1)));
+}
+.wrap {
+  flex-wrap: wrap;
+}
+.quick button:not(.btn) {
+  flex: 1;
+  white-space: nowrap;
+  padding-inline: 5px;
+}
+.panel input[type="color"] {
+  width: 100%;
+  height: 36px;
+  padding: 3px;
+}
+.panel select {
+  max-width: 100%;
+}
+.sticky {
+  position: sticky;
+  bottom: calc(-1 * var(--inset));
+  padding-block: 12px;
+  background: #131c19;
+}
+.tools,
+.bars {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tools button {
+  min-height: 52px;
+}
+.bars {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  text-align: center;
+  margin-bottom: 16px;
+}
+.bars i {
+  display: block;
+  margin: 4px auto;
+  width: 60%;
+  border-radius: 4px;
+  background: var(--green);
+}
+progress {
+  width: 100%;
+  accent-color: var(--green);
+}
+.feedback {
+  position: fixed;
+  top: 6px;
+  max-width: calc(100vw - 60px);
+  text-align: center;
+  pointer-events: none;
+  padding: 7px 16px;
+  background: #163429;
+  border-radius: 18px;
+  z-index: 5;
+}
+.digits {
+  font-size: min(40px, 10vw);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  margin: 20px auto;
+}
+.task {
+  max-width: 200px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.panel .row > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.panel .row > label:has(input[type="checkbox"]) {
+  flex-shrink: 1;
+}
+.panel .row button {
+  flex-shrink: 0;
+}
+.panel input[type="range"] {
+  width: 100%;
+  margin-inline: 0;
+}
+
+.panel .row,
+.alerts .row {
+  flex-wrap: wrap;
+}
+.panel .row > button {
+  max-width: 100%;
+}
+.panel :is(input, select) {
+  max-width: 100%;
+}
+.panel input[type="checkbox"] {
+  flex-shrink: 0;
+}
+.panel:has(.sticky) {
+  scroll-padding-bottom: 84px;
+}
+.panel .row:has(input:not([type="checkbox"])) > label {
+  flex: 1 1 76px;
+}
+.panel .row:has(input:is([type="text"], [type="time"], [name="label"])) > label {
+  flex-basis: 122px;
+}
+.panel .days {
+  gap: 4px;
+}
+.panel .quick button {
+  flex: 1 0 auto;
+}
+.panel .sticky {
+  border-top: 1px solid #ffffff26;
+}
+@container (max-width: 345px) {
+  .pomodoro {
+    gap: 6px;
+  }
+  .pomodoro strong {
+    font-size: 13px;
+  }
+  .pomodoro > [role="timer"] {
+    font-size: 38px;
+  }
+  .pomodoro-actions button:not(.btn) {
+    min-height: 32px;
+    font-size: 13px;
+  }
+}
+
+/* Put all window controls below the content on portrait displays and
+   whenever the side button would crowd the face. Keep the toolbar in flow. */
+@media (orientation: portrait), (max-width: 599px) {
+  .clock-stage {
+    --toolbar-space: 80px;
+    --panel-width: min(500px, calc(100vw - 24px));
+    --clock-size: min(432px, var(--panel-width), calc(100vh - var(--toolbar-space)));
+    width: var(--panel-width);
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 10px 6px;
+  }
+  .clock-stage .clock-container,
+  .clock-stage:not(:hover, :focus-within) .face,
+  .clock-stage .close-button {
+    transform: none;
+  }
+  .clock-container,
+  .panel {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+  .panel {
+    margin: 0;
+    height: min(780px, calc(100vh - var(--toolbar-space)));
+  }
+  .clock-stage nav {
+    grid-area: 2 / 1;
+    position: static;
+    transform: none;
+    justify-self: center;
+    justify-content: center;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .clock-stage nav button:not(.btn) {
+    padding-inline: 8px;
+  }
+  .clock-stage:has(.face) {
+    /* Balance the hidden toolbar so the resting face stays centered. */
+    padding-top: min(
+      calc(var(--toolbar-space) - 26px),
+      calc(100vh - var(--clock-size) - var(--toolbar-space))
+    );
+  }
+  .close-button {
+    grid-area: 2 / 2;
+  }
+  .close-button .btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    box-shadow: 0 4px 12px #0006;
+  }
+}
+@media (max-width: 429px) {
+  .clock-stage {
+    --toolbar-space: 116px;
+  }
+  .clock-stage nav {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    border-radius: 20px;
+  }
+  .clock-stage nav button:not(.btn) {
+    grid-column: span 2;
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+  .clock-stage nav button:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .panel {
+    --inset: 14px;
+    border-radius: 18px;
+  }
+  .panel .sticky {
+    align-items: stretch;
+  }
+  .panel .sticky button:not(.btn) {
+    flex: 1;
+    padding-inline: 6px;
+  }
+  .panel .row:has(input[type="search"]) {
+    margin-top: 10px;
+  }
+  .panel input[type="search"] {
+    flex: 1 1 115px;
+  }
+  .panel .tools button {
+    padding-inline: 6px;
+  }
+  .bars {
+    gap: 3px;
+  }
+  .alerts {
+    padding: 14px;
+  }
+  .panel .row:has(input[name="label"], input[type="time"]) > label {
+    flex-basis: 100%;
   }
 }

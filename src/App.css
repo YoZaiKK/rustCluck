@@ -21,26 +21,32 @@ body,
 }
 
 .clock-stage {
-	--clock-size: 432px;
+	--clock-size: min(432px, calc(100vh - 54px));
+	--panel-width: 432px;
+	--stage-width: var(--clock-size);
 	--close-size: 84px;
 	--clock-gap: 50px;
 	position: relative;
 	isolation: isolate;
 	display: grid;
-	grid-template-columns: var(--clock-size) var(--close-size);
+	grid-template-columns: var(--stage-width) var(--close-size);
 	align-items: center;
 	gap: var(--clock-gap);
 	width: max-content;
+}
+
+.clock-stage:has(.panel:not([hidden])) {
+	--stage-width: var(--panel-width);
 }
 
 .clock-stage .clock-container {
 	position: relative;
 	z-index: 1;
 	transform: translateX(calc((var(--close-size) + var(--clock-gap)) / 2));
-	transition: transform 0.5s ease-in-out;
 }
 
 .clock-container {
+	container-type: inline-size;
 	width: var(--clock-size);
 	height: var(--clock-size);
 	display: grid;
@@ -65,7 +71,6 @@ body,
 	opacity: 0;
 	pointer-events: none;
 	transform: translateX(calc((var(--clock-size) + var(--clock-gap)) / -2));
-	transition: transform 0.5s ease-in-out, opacity 0.5s ease-in-out;
 }
 
 .clock-stage:hover .clock-container,
@@ -78,12 +83,4 @@ body,
 	opacity: 1;
 	pointer-events: auto;
 	transform: translateX(0);
-	transition-delay: 0s;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.clock-stage .clock-container,
-	.clock-stage .close-button {
-		transition: none;
-	}
 }

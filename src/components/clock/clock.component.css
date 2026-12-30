@@ -1,14 +1,16 @@
 .clock-widget {
-	--clock-radius: 144px;
-	--dot-hours-h: 40px;
-	--dot-minutes-h: 16px;
-	--dot-seconds-size: 6px;
+	/* The dial, markers and digits share one square. Keep the full-size 432px proportions. */
+	--clock-radius: min(144px, 33.333cqi);
+	--dot-hours-h: min(40px, 9.259cqi);
+	--dot-minutes-h: min(16px, 3.704cqi);
+	--dot-seconds-size: 1.389cqi;
 	--clock-muted: rgb(255 255 255 / 60%);
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 1.5rem;
-	padding: 1rem;
+	width: 100%;
+	aspect-ratio: 1;
+	display: grid;
+	place-items: center;
+	background: radial-gradient(closest-side, rgb(from var(--surface) r g b / var(--alpha)) 60%,
+		rgb(from var(--surface) r g b / calc(.8 * var(--alpha))) 80%, transparent);
 	font-family: "Montserrat Alternates", sans-serif;
 }
 
@@ -40,21 +42,21 @@
 }
 
 .clock-widget__ring--hours {
-	--dot-w: 8px;
+	--dot-w: 1.852cqi;
 	--dot-h: var(--dot-hours-h);
-	--dot-color: #258354;
+	--dot-color: var(--accent, #258354);
 }
 
 .clock-widget__ring--minutes {
-	--dot-w: 6px;
+	--dot-w: 1.389cqi;
 	--dot-h: var(--dot-minutes-h);
-	--dot-color: #2fa46a;
+	--dot-color: var(--accent, #2fa46a);
 }
 
 .clock-widget__ring--seconds {
 	--dot-w: var(--dot-seconds-size);
 	--dot-h: var(--dot-seconds-size);
-	--dot-color: rgb(251, 44, 54);
+	--dot-color: var(--second, #fb2c36);
 }
 
 .clock-widget__ring--minutes .clock-widget__dot:nth-child(5n + 1),
@@ -68,11 +70,41 @@
 }
 
 .clock-widget__time {
-	color: #fff;
+	color: var(--ink);
+	white-space: nowrap;
 	font-family: inherit;
-	font-size: 42px;
+	font-size: min(42px, 9.72cqi);
 	font-weight: 700;
 	font-style: normal;
 	font-variant-numeric: tabular-nums;
 	line-height: 1;
+}
+.clock-date, .clock-next {
+  position: absolute;
+  width: 78%;
+  text-align: center;
+  font: 500 min(3.4cqi, 14px)/1.35 system-ui, sans-serif;
+  color: var(--ink, white);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clock-date { bottom: 63%; }
+.clock-next { top: 63%; }
+.clock-widget__time.twelve { font-size: min(32px, 7.4cqi); }
+
+.clock-widget[data-font="system"] {
+	font-family: system-ui, sans-serif;
+}
+.clock-widget[data-font="system"] time {
+	font-weight: 400;
+}
+.clock-widget[data-font="mono"] {
+	font-family: Consolas, "Courier New", monospace;
+}
+.clock-widget .dial {
+	position: absolute;
+	width: 128%;
+	height: 128%;
+	pointer-events: none;
 }

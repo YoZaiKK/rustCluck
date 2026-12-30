@@ -22,6 +22,11 @@ fn alarm(days: u8) -> Alarm {
         label: "Prueba".into(),
         time: "08:01".into(),
         days,
+        interval: 0,
+        monthly: false,
+        resume_date: None,
+        max_snoozes: None,
+        fade: false,
         date: (days == 0).then(|| "2026-06-15".into()),
         enabled: true,
         sound: Sound::Digital,
@@ -120,13 +125,17 @@ fn late_restart_emits_one_event_and_starts_fresh_break() {
 #[test]
 fn snooze_survives_restart_dismiss_disables_one_shot() {
     let mut s = store();
-    add(&mut s, 0);
+    let mut a = alarm(0);
+    a.sound = Sound::Sunrise;
+    s.apply(Action::Save { alarm: a }, now(0)).unwrap();
+    assert!(s.tick(now(59_999), false).unwrap().is_empty());
     assert_eq!(s.tick(now(60_000), false).unwrap(), vec![Notice::Alarm(1)]);
     s.apply(Action::Snooze { id: 1 }, now(61_000)).unwrap();
     assert!(s.apply(Action::Snooze { id: 1 }, now(61_000)).is_err());
     let mut s = Store::open(s.db, now(100_000)).unwrap();
     assert!(s.tick(now(360_999), false).unwrap().is_empty());
     assert_eq!(s.tick(now(361_000), false).unwrap(), vec![Notice::Alarm(1)]);
+    assert_eq!(s.data.alarms[0].alarm.sound, Sound::Sunrise);
     s.apply(Action::Dismiss { id: 1 }, now(362_000)).unwrap();
     assert!(!s.data.alarms[0].alarm.enabled);
     assert_eq!(s.data.alarms[0].active, None);
@@ -294,4 +303,222 @@ fn future_schema_and_invalid_saved_state_are_rejected() {
     let s = store();
     s.db.execute_batch("PRAGMA user_version=99").unwrap();
     assert!(Store::open(s.db, now(0)).is_err());
+}
+
+#[test]
+fn metadata_edits_preserve_one_shot_and_rescheduling_cancels_it() {
+    let mut s = store();
+    add(&mut s, 0);
+    s.tick(now(60_000), false).unwrap();
+    let mut a = s.data.alarms[0].alarm.clone();
+    a.label = "Otro".into();
+    s.apply(Action::Save { alarm: a.clone() }, now(61_000))
+        .unwrap();
+    assert!(s.data.alarms[0].ringing.is_some());
+    s.apply(Action::Snooze { id: 1 }, now(62_000)).unwrap();
+    a.volume = 99;
+    s.apply(Action::Save { alarm: a.clone() }, now(63_000))
+        .unwrap();
+    let mut s = Store::open(s.db, now(70_000)).unwrap();
+    assert_eq!(s.data.alarms[0].snoozed, Some(now(362_000).utc));
+    a.time = "09:00".into();
+    s.apply(Action::Save { alarm: a }, now(71_000)).unwrap();
+    assert!(s.data.alarms[0].active.is_none());
+    assert!(s.tick(now(362_000), false).unwrap().is_empty());
+}
+
+#[test]
+fn simultaneous_countdowns_resume_independently_and_fire_once() {
+    let mut s = store();
+    for label in ["Tea", "Coffee"] {
+        s.apply(
+            Action::CreateCountdown {
+                label: label.into(),
+                duration: 10000,
+            },
+            now(0),
+        )
+        .unwrap();
+    }
+    s.apply(
+        Action::Countdown {
+            id: 1,
+            action: TimerAction::Pause,
+        },
+        now(4000),
+    )
+    .unwrap();
+    let mut s = Store::open(s.db, now(11000)).unwrap();
+    assert_eq!(
+        s.tick(now(11000), true).unwrap(),
+        vec![Notice::Countdown("Coffee".into())]
+    );
+    s.apply(
+        Action::Countdown {
+            id: 1,
+            action: TimerAction::Resume,
+        },
+        now(11000),
+    )
+    .unwrap();
+    assert!(s.tick(now(16999), false).unwrap().is_empty());
+    assert_eq!(
+        s.tick(now(17000), false).unwrap(),
+        vec![Notice::Countdown("Tea".into())]
+    );
+    assert!(s.tick(now(19000), true).unwrap().is_empty());
+}
+
+#[test]
+fn skip_next_survives_resync() {
+    let mut s = store();
+    add(&mut s, 127);
+    s.apply(Action::SkipAlarm { id: 1 }, now(0)).unwrap();
+    let mut s = Store::open(s.db, now(1000)).unwrap();
+    s.tick(now(1000), true).unwrap();
+    assert_eq!(s.data.alarms[0].next, Some(now(86_460_000).utc));
+    assert!(s.tick(now(60_000), false).unwrap().is_empty());
+}
+
+#[test]
+fn migration_keeps_legacy_settings_and_sessions() {
+    let db = store().db;
+    db.execute_batch(
+        r#"DROP TABLE tools; DROP INDEX sessions_finished; DROP INDEX occurrences_due;
+    ALTER TABLE pomodoro_sessions DROP COLUMN task;
+    ALTER TABLE alarm_occurrences DROP COLUMN label;
+    INSERT INTO settings VALUES(1,'{"focus":35}');
+    INSERT INTO pomodoro_sessions VALUES(1,60000,'"focus"');
+    PRAGMA user_version=1;"#,
+    )
+    .unwrap();
+    let s = Store::open(db, now(0)).unwrap();
+    assert_eq!(s.data.settings.focus, 35);
+    assert_eq!(s.data.settings.face_id, "classic");
+    assert!(s.data.settings.seconds);
+    assert_eq!(
+        s.db.query_row("SELECT count(*) FROM pomodoro_sessions", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+}
+
+#[test]
+fn face_and_colors_survive_restart_and_backup() {
+    let mut s = store();
+    let settings: Settings = serde_json::from_str(
+        r##"{"faceId":"orbit","facePalettes":{"orbit":{"ink":"#eeeeee","accent":"#aabbcc","secondColor":"#ff0000"}}}"##,
+    ).unwrap();
+    s.apply(
+        Action::Settings {
+            settings: settings.clone(),
+        },
+        now(0),
+    )
+    .unwrap();
+    let s = Store::open(s.db, now(0)).unwrap();
+    assert_eq!(s.data.settings, settings);
+    let mut restored = store();
+    restored.restore(&s.export().unwrap(), now(0)).unwrap();
+    assert_eq!(restored.data.settings, settings);
+    let mut invalid = settings;
+    invalid.face_palettes.get_mut("orbit").unwrap().ink = "bad".into();
+    assert!(invalid.validate().is_err());
+}
+
+#[test]
+fn restore_rejects_invalid_backups_and_rolls_back() {
+    let mut src = store();
+    add(&mut src, 0);
+    src.tick(now(60_000), false).unwrap();
+    src.apply(Action::Snooze { id: 1 }, now(61_000)).unwrap();
+    let backup = src.export().unwrap();
+    let mut dest = store();
+    add(&mut dest, 127);
+    let old = dest.export().unwrap();
+    let mut invalid: serde_json::Value = serde_json::from_str(&backup).unwrap();
+    invalid["data"]["alarms"][0]["alarm"]["volume"] = 101.into();
+    assert!(dest.restore(&invalid.to_string(), now(62_000)).is_err());
+    assert_eq!(dest.export().unwrap(), old);
+    dest.restore(&backup, now(62_000)).unwrap();
+    let dest = Store::open(dest.db, now(65_000)).unwrap();
+    assert_eq!(dest.export().unwrap(), backup);
+}
+
+#[test]
+fn interval_monthly_and_suspension() {
+    let mut a = alarm(0);
+    a.interval = 3;
+    assert_eq!(
+        a.next(now(60_000).utc),
+        Some(now(3 * 86400000 + 60_000).utc)
+    );
+    a.interval = 0;
+    a.monthly = true;
+    a.date = Some("2026-01-31".into());
+    a.resume_date = Some("2026-09-01".into());
+    let october = Local.with_ymd_and_hms(2026, 10, 31, 8, 1, 0).unwrap();
+    assert_eq!(a.next(now(0).utc), Some(october.timestamp_millis()));
+}
+
+#[test]
+fn focus_assignments_and_presets_keep_active_duration() {
+    let mut s = store();
+    s.apply(
+        Action::Task {
+            task: Task {
+                id: 0,
+                label: "Test".into(),
+                project: "Clock".into(),
+                estimate: 2,
+                done: false,
+            },
+        },
+        now(0),
+    )
+    .unwrap();
+    s.apply(Action::SelectTask { id: Some(1) }, now(0)).unwrap();
+    timer(&mut s, TimerAction::Start, 0);
+    s.apply(
+        Action::Settings {
+            settings: Settings {
+                focus: 50,
+                short: 10,
+                ..Default::default()
+            },
+        },
+        now(10_000),
+    )
+    .unwrap();
+    assert_eq!(s.data.timer.duration, 1_500_000);
+    s.tick(now(1_500_000), false).unwrap();
+    assert_eq!(s.data.timer.duration, 600_000);
+    assert_eq!(
+        s.db.query_row("SELECT task FROM pomodoro_sessions", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+    let mut other = store();
+    other.restore(&s.export().unwrap(), now(1_501_000)).unwrap();
+    assert_eq!(s.export().unwrap(), other.export().unwrap());
+}
+
+#[test]
+fn custom_sound_and_snooze_limit_survive_restart() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let mut s = store();
+    let mut a = alarm(0);
+    a.sound = Sound::Custom("bad data".into());
+    assert!(s.apply(Action::Save { alarm: a.clone() }, now(0)).is_err());
+    a.sound = Sound::Custom(STANDARD.encode([128; 1600]));
+    a.max_snoozes = Some(1);
+    s.apply(Action::Save { alarm: a }, now(0)).unwrap();
+    s.tick(now(60_000), false).unwrap();
+    s.apply(Action::Snooze { id: 1 }, now(61_000)).unwrap();
+    let mut s = Store::open(s.db, now(361_000)).unwrap();
+    assert_eq!(s.tick(now(361_000), true).unwrap(), vec![Notice::Alarm(1)]);
+    assert!(s.apply(Action::Snooze { id: 1 }, now(362_000)).is_err());
+    assert!(s.data.alarms[0].ringing.is_some());
 }

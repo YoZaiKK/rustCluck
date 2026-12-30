@@ -1,4 +1,13 @@
 mod audio;
+mod report;
+#[cfg(windows)]
+mod shortcuts;
+
+#[derive(Clone, Serialize)]
+struct Message {
+    id: u64,
+    text: String,
+}
 mod desktop;
 mod engine;
 mod storage;
@@ -23,7 +32,9 @@ struct Snapshot {
     data: Data,
     autostart: bool,
     revision: u64,
-    message: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    backup: Option<String>,
+    messages: Vec<Message>,
 }
 
 type Request = (Action, Option<Sender<Result<Snapshot>>>);
@@ -55,18 +66,24 @@ struct Worker {
     audio: Audio,
     revision: u64,
     startup: bool,
-    message: Option<String>,
+    messages: Vec<Message>,
+    sequence: u64,
 }
 
 impl Worker {
     fn snapshot(&self) -> Snapshot {
         let mut data = self.store.data.clone();
         data.timer.remaining = data.timer.left(Now::read());
+        let now = Now::read();
+        for c in &mut data.tools.countdowns {
+            c.remaining = c.left(now);
+        }
         Snapshot {
             data,
             autostart: self.startup,
             revision: self.revision,
-            message: self.message.clone(),
+            backup: None,
+            messages: self.messages.clone(),
         }
     }
 
@@ -87,7 +104,14 @@ impl Worker {
             .iter()
             .filter(|s| s.ringing.is_some() && s.alarm.volume > 0 && !data.settings.muted)
             .min_by_key(|s| s.ringing);
-        let key = active.map(|s| (s.alarm.id, s.alarm.sound, s.alarm.volume));
+        let key = active.map(|s| {
+            (
+                s.alarm.id,
+                s.alarm.sound.clone(),
+                s.alarm.volume,
+                s.alarm.fade,
+            )
+        });
         let seconds = active.and_then(|s| s.ringing).map_or(0, |t| {
             ((t + 180_000 - now.utc).clamp(0, 180_000) as u64).div_ceil(1000)
         });
@@ -98,6 +122,27 @@ impl Worker {
 
     fn update(&mut self, action: Action, now: Now) -> Result<()> {
         match action {
+            Action::Restore { content } => {
+                self.store.restore(&content, now)?;
+                self.audio.stop();
+                self.messages.clear();
+                if let Some(w) = self.app.get_webview_window("main")
+                    && let Err(e) = w.set_always_on_top(self.store.data.settings.top)
+                {
+                    desktop::error(&self.app, e);
+                }
+            }
+            Action::ToggleTimer => {
+                let timer = &self.store.data.timer;
+                let action = if timer.end.is_some() {
+                    TimerAction::Pause
+                } else if timer.paused {
+                    TimerAction::Resume
+                } else {
+                    TimerAction::Start
+                };
+                self.store.apply(Action::Timer { action }, now)?;
+            }
             Action::Snapshot => {
                 match self.app.autolaunch().is_enabled() {
                     Ok(value) => self.startup = value,
@@ -129,13 +174,22 @@ impl Worker {
                 }
                 return self.audio.play(sound, volume, 2);
             }
+            Action::Acknowledge { id } => self.messages.retain(|m| m.id != id),
             Action::Silence => {
-                self.message = None;
                 if !self.store.data.alarms.iter().any(|s| s.ringing.is_some()) {
                     self.audio.stop();
                 }
             }
-            Action::Test => return notify(&self.app, "Las notificaciones están activas"),
+            Action::Test => {
+                return notify(
+                    &self.app,
+                    if self.store.data.settings.english {
+                        "Notifications are enabled"
+                    } else {
+                        "Las notificaciones están activas"
+                    },
+                );
+            }
             action => {
                 let old = self.store.data.settings.clone();
                 self.store.apply(action, now)?;
@@ -159,9 +213,10 @@ impl Worker {
 
     fn deliver(&mut self, notice: Notice) {
         let d = &self.store.data;
+        let tr = |es: &'static str, en: &'static str| if d.settings.english { en } else { es };
         let (text, send) = match notice {
-            Notice::Finished(phase) => {
-                let focus = phase == Phase::Focus;
+            Notice::Finished(_) | Notice::Countdown(_) => {
+                let focus = matches!(notice, Notice::Finished(Phase::Focus));
                 if !d.settings.muted
                     && !d.alarms.iter().any(|s| s.ringing.is_some())
                     && let Err(e) = self.audio.play(
@@ -172,23 +227,48 @@ impl Worker {
                 {
                     desktop::error(&self.app, e);
                 }
-                let text = if focus {
-                    "Sesión completada. Es hora de descansar."
+                let text: String = if let Notice::Countdown(label) = notice {
+                    format!(
+                        "{} · {label}",
+                        tr("Temporizador terminado", "Countdown complete")
+                    )
+                } else if focus {
+                    tr(
+                        "Sesión completada. Es hora de descansar.",
+                        "Session complete. Time to rest.",
+                    )
+                    .into()
                 } else {
-                    "Descanso terminado. ¿Listo para concentrarte?"
+                    tr(
+                        "Descanso terminado. ¿Listo para concentrarte?",
+                        "Break over. Ready to focus?",
+                    )
+                    .into()
                 };
-                self.message = Some(text.into());
-                (text.into(), true)
+                self.sequence += 1;
+                self.messages.push(Message {
+                    id: self.sequence,
+                    text: text.clone(),
+                });
+                (text, true)
             }
             Notice::Alarm(id) | Notice::Missed(id) => {
                 let Some(s) = d.alarms.iter().find(|s| s.alarm.id == id) else {
                     return;
                 };
                 let missed = matches!(notice, Notice::Missed(_));
-                let title = if missed { "Alarma perdida" } else { "Alarma" };
+                let title = if missed {
+                    tr("Alarma perdida", "Missed alarm")
+                } else {
+                    tr("Alarma", "Alarm")
+                };
                 let text = format!("{title} · {} · {}", s.alarm.time, s.alarm.label);
                 if missed {
-                    self.message = Some(text.clone());
+                    self.sequence += 1;
+                    self.messages.push(Message {
+                        id: self.sequence,
+                        text: text.clone(),
+                    });
                 } else if let Err(e) = desktop::show(&self.app) {
                     desktop::error(&self.app, e);
                 }
@@ -221,6 +301,11 @@ impl Worker {
             if data.timer.end.is_some() {
                 delay = delay.min(data.timer.left(now));
             }
+            for c in &data.tools.countdowns {
+                if c.end.is_some() {
+                    delay = delay.min(c.left(now));
+                }
+            }
             for s in &data.alarms {
                 if let Some(due) = s
                     .ringing
@@ -249,6 +334,18 @@ impl Worker {
                 first = false;
             }
             if let Some((action, reply)) = request.take() {
+                if matches!(action, Action::Export) {
+                    if let Some(tx) = reply {
+                        let _ = tx.send(self.store.export().map(|content| Snapshot {
+                            backup: Some(content),
+                            ..self.snapshot()
+                        }));
+                    }
+                    continue;
+                }
+                if matches!(action, Action::Restore { .. }) {
+                    first = true;
+                }
                 let result = self.update(action, now);
                 if result.is_err() {
                     self.publish();
@@ -288,7 +385,7 @@ pub fn run() {
                 .with_state_flags(StateFlags::POSITION | StateFlags::SIZE)
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![dispatch])
+        .invoke_handler(tauri::generate_handler![dispatch, report::report])
         .setup(|app| {
             let path = app.path().app_data_dir()?;
             std::fs::create_dir_all(&path)?;
@@ -296,12 +393,17 @@ pub fn run() {
             let store = Store::open(db, Now::read())?;
             let (tx, rx) = mpsc::channel();
             app.manage(Bus(tx));
+            #[cfg(windows)]
+            if store.data.settings.shortcuts {
+                shortcuts::attach(app.handle().clone())?;
+            }
             desktop::attach(app.handle())?;
             let startup = app.autolaunch().is_enabled().unwrap_or(false);
             desktop::refresh(app.handle(), &store.data, startup)?;
             let w = app
                 .get_webview_window("main")
                 .ok_or("Ventana no disponible")?;
+            desktop::watch_bounds(&w)?;
             w.set_always_on_top(store.data.settings.top)?;
             if !store.data.settings.start_hidden
                 || !std::env::args().any(|arg| arg == "--autostart")
@@ -319,7 +421,8 @@ pub fn run() {
                         audio: Audio::default(),
                         revision: 0,
                         startup,
-                        message: None,
+                        messages: vec![],
+                        sequence: 0,
                     }
                     .run(rx)
                 })?;

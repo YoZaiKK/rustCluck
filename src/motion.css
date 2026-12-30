@@ -1,0 +1,232 @@
+/* Use the same travel time as the clock's reveal, with a shorter response
+   for controls. A resize must not create window scrollbars mid-transition. */
+:root {
+  --travel: 500ms ease-in-out;
+  --settle: 280ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  --press: 180ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  view-transition-name: none;
+}
+
+.container {
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clock-stage .clock-container {
+    transition:
+      transform var(--travel),
+      scale var(--travel),
+      width var(--settle),
+      height var(--settle);
+  }
+  .clock-stage .close-button {
+    transition:
+      transform var(--travel),
+      opacity var(--travel);
+  }
+  @media (orientation: portrait), (max-width: 599px) {
+    .clock-stage:not(.expanded, :hover, :focus-within) .close-button {
+      transform: translateY(8px) scale(0.9);
+    }
+  }
+  .close-button .btn {
+    transition:
+      transform var(--press),
+      box-shadow var(--press),
+      padding var(--settle),
+      border-radius var(--settle);
+  }
+  .clock-stage nav {
+    transition:
+      opacity var(--settle),
+      translate var(--settle),
+      border-radius var(--settle);
+  }
+  .clock-stage:not(.expanded, :hover, :focus-within) nav {
+    translate: 0 6px;
+  }
+  .panel,
+  .alerts {
+    transition:
+      width var(--settle),
+      height var(--settle),
+      max-height var(--settle),
+      border-radius var(--settle),
+      padding var(--settle);
+  }
+  .clock-stage > .relocating {
+    animation: relocate var(--travel);
+  }
+
+  /* Keep live values responsive. Only the surrounding controls and indicators ease. */
+  button:not(.btn),
+  input,
+  select {
+    transition:
+      color var(--press),
+      background-color var(--press),
+      border-color var(--press),
+      box-shadow var(--press),
+      opacity var(--press),
+      padding var(--press),
+      border-radius var(--press),
+      scale var(--press),
+      translate var(--press),
+      accent-color var(--press);
+  }
+  button:not(.btn):enabled:hover {
+    translate: 0 -2px;
+  }
+  button:not(.btn):enabled:active {
+    translate: 0 1px;
+    scale: 0.97;
+  }
+  .panel :is(input, select):focus {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px #72e5ad24;
+  }
+  .clock-widget__dot {
+    transition:
+      background-color var(--press),
+      opacity var(--press);
+  }
+  .clock-widget__time,
+  .clock-date,
+  .clock-next,
+  .pomodoro strong {
+    transition: color var(--settle);
+  }
+  .pomodoro circle + circle {
+    transition:
+      stroke var(--settle),
+      stroke-dasharray var(--travel);
+  }
+  .bars i {
+    transform-origin: bottom;
+    transition: height var(--travel);
+    animation: grow-bar var(--travel);
+  }
+
+  /* Entering content that arrives after the view, e.g. reports, live alarms,
+     filtered rows and newly recorded laps. */
+  .panel > :is(article, form, .row, h2, h3, p, .tools),
+  .alerts article,
+  .clock-next,
+  .clock-date,
+  .pomodoro .task {
+    animation: appear var(--settle);
+  }
+  button > .action-label,
+  .pomodoro strong {
+    display: inline-block;
+    animation: appear var(--press);
+  }
+  .feedback {
+    animation: toast 2200ms ease-in-out both;
+  }
+
+  /* Only capture the changing surface. The transparent desktop stays live,
+     and the window controls travel independently of the screen contents. */
+  :root:active-view-transition-type(screen)
+    .clock-stage
+    > :is(.panel:not([hidden]), .clock-container) {
+    view-transition-name: surface;
+  }
+  :root:active-view-transition-type(screen) .clock-stage > nav {
+    view-transition-name: modes;
+  }
+  :root:active-view-transition-type(screen) .close-button {
+    view-transition-name: hide;
+  }
+  :root:active-view-transition-type(form) .panel:not([hidden]) {
+    view-transition-name: editor;
+  }
+  :root:active-view-transition-type(notice) .alerts {
+    view-transition-name: notices;
+  }
+  ::view-transition {
+    pointer-events: none;
+  }
+  ::view-transition-group(*) {
+    animation-duration: 300ms;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  ::view-transition-group(surface),
+  ::view-transition-group(modes),
+  ::view-transition-group(hide) {
+    animation-duration: 500ms;
+    animation-timing-function: ease-in-out;
+  }
+  ::view-transition-old(surface) {
+    animation: leave 210ms ease-in both;
+  }
+  ::view-transition-new(surface) {
+    animation: appear 320ms 110ms ease-out both;
+  }
+  /* Keep the editor background solid while its contents change. */
+  ::view-transition-old(editor) {
+    animation: crossfade 240ms ease-in-out reverse both;
+    mix-blend-mode: plus-lighter;
+  }
+  ::view-transition-new(editor) {
+    animation: crossfade 240ms ease-in-out both;
+    mix-blend-mode: plus-lighter;
+  }
+  ::view-transition-old(notices) {
+    animation: leave 180ms ease-in both;
+  }
+  ::view-transition-new(notices) {
+    animation: appear 240ms 60ms ease-out both;
+  }
+}
+
+@keyframes relocate {
+  from {
+    translate: var(--from-x) var(--from-y);
+  }
+}
+@keyframes crossfade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+@keyframes grow-bar {
+  from {
+    scale: 1 0;
+  }
+}
+@keyframes toast {
+  0%,
+  100% {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+  12%,
+  86% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
